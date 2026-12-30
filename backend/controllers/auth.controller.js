@@ -29,6 +29,30 @@ const register=async(req,res)=>{
     }
 }
 
-const login=async(req,res)=>{}
+const login=async(req,res)=>{
+    const {email,password}=req.body
+    try{
+        if(!email || !password){
+            res.status(200).json({message:"required email and password."})
+        }
+
+        const user= await User.findOne({email})
+        if(!user){
+            return res.status(404).json({message:"User not found."})
+        }
+        
+        const isPasswordCorrect= await bcryptjs.compare(password,user.password)
+        if(!isPasswordCorrect){
+            return res.status(401).json({message:"Invalid Credentials"})
+        }
+
+        const token= jwt.sign(user,process.env.JWT_SECRET,{expiresIn:"1d"})
+
+        return res.status(200).json({success:true,token})
+
+    }catch(err){
+        res.status(500).json({error:err?.message||err?.data||err})
+    }
+}
 
 export { register, login }
