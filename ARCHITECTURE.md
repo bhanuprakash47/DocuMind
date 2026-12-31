@@ -51,7 +51,8 @@ DocuMind is a full-stack document knowledge base and AI question-answering platf
   - `auth.middleware.js` — Extracts and verifies `Authorization: Bearer <token>`, checks user existence in MongoDB, populates `req.user`, returns `401` on missing/invalid/expired JWTs.
   - `upload.middleware.js` — Configures `multer.memoryStorage()` (`limits: { fileSize: 5 * 1024 * 1024, files: 1 }`) and translates `LIMIT_FILE_SIZE` directly into HTTP `413`.
 - `utils/textExtractor.js` — Validates extension (`.pdf`, `.txt`, `.md`), MIME type, non-empty buffer, `%PDF-` magic header, and strict UTF-8 encoding (`TextDecoder("utf-8", { fatal: true })`); extracts PDF text and `pageCount` via `pdf-parse`; computes `wordCount` and `charCount`.
-- `services/gemini.service.js` — Direct `@google/genai` client (`GoogleGenAI`) using `process.env.GEMINI_API_KEY`, mapping `thinking` boolean to `gemini-3.1-flash-lite` vs `gemini-pro-latest` (configurable via `GEMINI_FAST_MODEL` / `GEMINI_PRO_MODEL`), enforcing a `400,000`-character context boundary, extracting `usageMetadata.totalTokenCount`, and normalizing `429`/`RESOURCE_EXHAUSTED` quota errors.
+- `services/gemini.service.js` — Direct `@google/genai` client (`GoogleGenAI`) using `process.env.GEMINI_API_KEY`, mapping `thinking` to the configured fast/reasoning models, limiting document context to `400,000` characters, sending prior exchanges as chronological `user`/`model` turns, extracting `usageMetadata.totalTokenCount`, and normalizing `429`/`RESOURCE_EXHAUSTED` quota errors.
+- `controllers/conversation.controller.js` — `POST /api/ask` first verifies document ownership, then loads all earlier exchanges scoped to that user and document in chronological order. The current UI treats each user/document pair as one chat thread; the resulting AI response is saved as the next exchange.
 - `controllers/` & `routes/` — Clean separation across `auth`, `document`, `conversation`, and `dashboard`.
 
 ### Frontend (`frontend/src/`)
@@ -91,6 +92,8 @@ DocuMind is a full-stack document knowledge base and AI question-answering platf
 | `fileData` | `Buffer`, required, `select: false` | **Option B2** binary payload (<= 5 MB) |
 | `metadata` | Subdocument (`_id: false`), required | `{ mimeType, sizeBytes, pageCount?, wordCount, charCount }` |
 | `timestamps` | `createdAt`, `updatedAt` | Automatic |
+
+Each document stores one record per question/answer exchange. In the current UI, the chat thread is the authenticated user's history for one document; separate thread IDs are not modeled.
 
 **Indexes:**
 - `{ owner: 1, createdAt: -1 }` — Fast owner-scoped library and recent-upload queries.
@@ -156,6 +159,10 @@ DocuMind is a full-stack document knowledge base and AI question-answering platf
 - **Decision:** Manage global auth state with `AuthContext` (`useAuth`) and keep document/chat/history/dashboard state local to each page.
 - **Rationale:** Every page fetches fresh server-scoped data on navigation; adding Redux boilerplate would duplicate server state without meaningful benefit.
 
+### 5.5 Document-Scoped Conversational Context
+- **Decision:** On each question, load all prior exchanges for the authenticated user and selected document, then send them to Gemini as chronological user/model turns alongside the current document context and question.
+- **Rationale:** The existing chat UI presents one continuous thread per selected document, so this preserves follow-up context without accepting client-supplied history or adding a separate thread identifier. The history is read from MongoDB and is owner-scoped.
+
 ---
 
 ## 6. Scaling & Production Roadmap
@@ -165,3 +172,4 @@ DocuMind is a full-stack document knowledge base and AI question-answering platf
 3. **Rate Limiting & Retry Queues:** Add per-user Express rate limiting (`express-rate-limit`) alongside exponential backoff / circuit breaking for upstream Gemini `429` bursts.
 4. **HttpOnly Cookies & Refresh Tokens:** Move JWT storage from JS-readable cookies (`js-cookie`) to `HttpOnly; Secure; SameSite=Strict` cookies with short-lived access tokens + refresh rotation to eliminate XSS token exfiltration risk.
 5. **Background Extraction & OCR:** Offload PDF parsing (and Tesseract/Vision OCR for scanned PDFs) to a job queue (`BullMQ` / worker process) so API event loops remain non-blocking.
+6. **Long-Conversation Context Management:** Monitor total prompt size and introduce transparent summarization or archival if full conversation history approaches model context limits.

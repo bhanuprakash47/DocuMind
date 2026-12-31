@@ -14,13 +14,15 @@ DocuMind is a full-stack AI knowledge base web application that lets users uploa
   - Stores binary file data (`fileData: Buffer`, `select: false`), `extractedText` (`select: false`), and computed metadata (`mimeType`, `sizeBytes`, `pageCount`, `wordCount`, `charCount`) directly in MongoDB.
   - Searchable, filterable document library (`pdf`, `txt`, `md`), inline PDF preview (`<iframe>` powered by authenticated `axios` blob fetching), rendered Markdown preview (`react-markdown`), plain-text preview, authenticated file download (`?download=true`), and cascade delete (document + its conversations).
 - **Direct `@google/genai` Q&A with Thinking Toggle**
-  - `POST /api/ask` calls Google Gemini directly via `@google/genai` (no LangChain abstraction) using extracted document text as grounded context.
+  - `POST /api/ask` calls Google Gemini directly via `@google/genai` (no LangChain abstraction), using extracted document text and the complete chronological question/answer history for the authenticated user's selected document.
+  - Each saved exchange becomes context for the next question. The current chat thread is scoped by user and document; switching documents switches threads.
   - **Thinking Toggle** in the chat composer:
     - **Thinking OFF (default):** routes to Gemini Flash-Lite (`gemini-3.1-flash-lite`) for low-latency answers.
     - **Thinking ON:** routes to Gemini Pro (`gemini-pro-latest`) for deeper reasoning on complex questions.
   - Graceful upstream failure handling, including dedicated **HTTP `429`** (`RATE_LIMIT_EXCEEDED`) responses and retry UI banners when Gemini quota/rate limits are hit.
 - **Conversation History & Metrics Dashboard**
   - Persists every exchange (`user`, `document`, `question`, `answer`, `model`, `tokensUsed`, `responseTimeMs`, timestamps) and exposes searchable, filterable history (`GET /api/history` by search text, document, and model).
+  - The chat UI loads the selected document's previous exchanges for display, while the backend independently loads and sends those turns to Gemini for contextual follow-up answers.
   - Dashboard (`GET /api/dashboard`) aggregates total documents, total storage size, file-type breakdown (`pdf`/`txt`/`md`), recent uploads, total chats, average response time, recent conversations, total tokens, per-model token breakdown, and unified search linking directly to `/documents/:id` and `/chat/:id`.
 
 ---
@@ -204,5 +206,6 @@ npm --prefix frontend run lint
 
 - **Object Storage & Streaming (S3 / GCS):** Offload `fileData` to S3 with pre-signed upload/download URLs and background extraction workers for files larger than 5 MB.
 - **Chunked RAG & Vector Embeddings:** Replace whole-document context truncation (`400,000` chars) with semantic chunking and vector retrieval (`text-embedding` / Atlas Vector Search) for multi-document Q&A and citations.
+- **Long-Conversation Context Management:** Full per-document chat history is sent with each question; add context-budget monitoring and transparent summarization if long conversations approach model limits.
 - **Streaming AI Responses (SSE):** Stream Gemini tokens incrementally to `ChatPage` for lower perceived latency, especially in Pro/Thinking mode.
 - **Automated Test Suite:** Add Vitest + Supertest CI suites with mocked Gemini responses and ephemeral MongoDB instances.

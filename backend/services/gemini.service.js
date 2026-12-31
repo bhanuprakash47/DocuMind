@@ -39,6 +39,7 @@ export const askGeminiAboutDocument = async ({
   fileType,
   extractedText,
   question,
+  history = [],
   thinking = false,
   aiClient,
 }) => {
@@ -58,7 +59,18 @@ export const askGeminiAboutDocument = async ({
       ? `${rawText.slice(0, MAX_CONTEXT_CHARS)}\n\n[Note: Document content truncated at ${MAX_CONTEXT_CHARS.toLocaleString("en-US")} characters.]`
       : rawText;
 
-  const contents = [
+  const historyContents = history.flatMap(({ question: previousQuestion, answer }) => [
+    {
+      role: "user",
+      parts: [{ text: previousQuestion }],
+    },
+    {
+      role: "model",
+      parts: [{ text: answer }],
+    },
+  ]);
+
+  const currentPrompt = [
     `Document Name: ${documentName || "Untitled"}`,
     `Document Type: ${fileType || "unknown"}`,
     "",
@@ -68,6 +80,13 @@ export const askGeminiAboutDocument = async ({
     "",
     `Question: ${question}`,
   ].join("\n");
+  const contents = [
+    ...historyContents,
+    {
+      role: "user",
+      parts: [{ text: currentPrompt }],
+    },
+  ];
 
   const client = aiClient || new GoogleGenAI({ apiKey });
 

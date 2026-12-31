@@ -115,3 +115,19 @@ Inspected the health response against its documented API contract and found the 
 
 ### Solution
 Changed the response property to `message` and verified that `GET /health` returns HTTP `200` with `{ "message": "Server is reachable." }`.
+
+---
+
+## Issue 7: Follow-Up Questions Lost Chat Context
+
+### Problem
+Gemini received the current question and document text, but not earlier exchanges, so follow-up questions could not reliably refer to previous answers.
+
+### Root Cause
+`POST /api/ask` called the Gemini service without loading prior `Conversation` records. The UI displayed history, but that history was not part of the model request.
+
+### Investigation
+Compared the chat history fetch in `ChatPage.tsx` with the backend ask request and prompt construction. The client sent only `documentId`, `question`, and `thinking`; the backend built a prompt from the current question and document alone.
+
+### Solution
+Before calling Gemini, `askQuestion()` now loads prior exchanges scoped to the authenticated user and selected document, ordered oldest-first. The Gemini service sends each earlier question and answer as user/model turns, followed by the current document context and question. The saved response is then included on the next request.

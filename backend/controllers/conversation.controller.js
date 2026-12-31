@@ -36,12 +36,21 @@ export const askQuestion = async (req, res, next) => {
       return res.status(404).json({ message: "Document not found." });
     }
 
+    const history = await Conversation.find({
+      user: req.user.id,
+      document: document._id,
+    })
+      .sort({ createdAt: 1, _id: 1 })
+      .select("question answer")
+      .lean();
+
     const startedAt = Date.now();
     const aiResult = await askGeminiAboutDocument({
       documentName: document.name,
       fileType: document.fileType,
       extractedText: document.extractedText,
       question: trimmedQuestion,
+      history,
       thinking: Boolean(thinking),
     });
     const responseTimeMs = Math.max(0, Date.now() - startedAt);
