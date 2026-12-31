@@ -18,7 +18,7 @@ DocuMind is a full-stack AI knowledge base web application that lets users uploa
   - Each saved exchange becomes context for the next question. The current chat thread is scoped by user and document; switching documents switches threads.
   - **Thinking Toggle** in the chat composer:
     - **Thinking OFF (default):** routes to Gemini Flash-Lite (`gemini-3.1-flash-lite`) for low-latency answers.
-    - **Thinking ON:** routes to Gemini Pro (`gemini-pro-latest`) for deeper reasoning on complex questions.
+    - **Thinking ON:** routes to Gemini Pro (`gemini-3.1-pro-preview`) for deeper reasoning on complex questions; this model requires a paid Gemini API tier.
   - Graceful upstream failure handling, including dedicated **HTTP `429`** (`RATE_LIMIT_EXCEEDED`) responses and retry UI banners when Gemini quota/rate limits are hit.
 - **Conversation History & Metrics Dashboard**
   - Persists every exchange (`user`, `document`, `question`, `answer`, `model`, `tokensUsed`, `responseTimeMs`, timestamps) and exposes searchable, filterable history (`GET /api/history` by search text, document, and model).
@@ -125,25 +125,14 @@ npm --prefix frontend install
 
 ### 2. Configure Environment Variables
 
-Create `backend/.env` and `frontend/.env` using placeholder values appropriate for your environment (never commit real secrets):
+Copy the example files and replace the placeholders with your local settings:
 
-#### `backend/.env`
-```env
-PORT=3000
-MONGO_URL=mongodb+srv://<username>:<password>@<cluster-url>/documind?retryWrites=true&w=majority
-SALT_ROUNDS=12
-JWT_SECRET=replace-with-a-long-random-secret
-GEMINI_API_KEY=replace-with-your-gemini-api-key
-
-# Optional model overrides (defaults shown below)
-# GEMINI_FAST_MODEL=gemini-3.1-flash-lite
-# GEMINI_PRO_MODEL=gemini-pro-latest
+```powershell
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
 ```
 
-#### `frontend/.env`
-```env
-VITE_API_URL=http://localhost:3000/api
-```
+Set `MONGO_URL`, `JWT_SECRET`, and `GEMINI_API_KEY` in `backend/.env`. The example's Pro model requires a paid Gemini API tier; for free-tier-only use, change `GEMINI_PRO_MODEL` to a model available to your key. Never commit real secrets.
 
 ---
 

@@ -18,7 +18,7 @@ export class GeminiServiceError extends Error {
 
 export const getModelForThinking = (thinking) => {
   if (thinking) {
-    return process.env.GEMINI_PRO_MODEL?.trim() || "gemini-pro-latest";
+    return process.env.GEMINI_PRO_MODEL?.trim() || "gemini-3.1-pro-preview";
   }
   return process.env.GEMINI_FAST_MODEL?.trim() || "gemini-3.1-flash-lite";
 };

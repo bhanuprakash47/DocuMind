@@ -10,7 +10,7 @@ The frontend is a React 19 and TypeScript single-page application built with Vit
 
 ## Configuration
 
-Create `frontend/.env` with the backend API URL:
+Copy the example file to `frontend/.env` and adjust the backend API URL if needed:
 
 ```env
 VITE_API_URL=http://localhost:3000/api

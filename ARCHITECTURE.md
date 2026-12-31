@@ -51,7 +51,7 @@ DocuMind is a full-stack document knowledge base and AI question-answering platf
   - `auth.middleware.js` — Extracts and verifies `Authorization: Bearer <token>`, checks user existence in MongoDB, populates `req.user`, returns `401` on missing/invalid/expired JWTs.
   - `upload.middleware.js` — Configures `multer.memoryStorage()` (`limits: { fileSize: 5 * 1024 * 1024, files: 1 }`) and translates `LIMIT_FILE_SIZE` directly into HTTP `413`.
 - `utils/textExtractor.js` — Validates extension (`.pdf`, `.txt`, `.md`), MIME type, non-empty buffer, `%PDF-` magic header, and strict UTF-8 encoding (`TextDecoder("utf-8", { fatal: true })`); extracts PDF text and `pageCount` via `pdf-parse`; computes `wordCount` and `charCount`.
-- `services/gemini.service.js` — Direct `@google/genai` client (`GoogleGenAI`) using `process.env.GEMINI_API_KEY`, mapping `thinking` to the configured fast/reasoning models, limiting document context to `400,000` characters, sending prior exchanges as chronological `user`/`model` turns, extracting `usageMetadata.totalTokenCount`, and normalizing `429`/`RESOURCE_EXHAUSTED` quota errors.
+- `services/gemini.service.js` — Direct `@google/genai` client (`GoogleGenAI`) using `process.env.GEMINI_API_KEY`, mapping `thinking` to `gemini-3.1-flash-lite` or `gemini-3.1-pro-preview` by default (configurable via `GEMINI_FAST_MODEL` / `GEMINI_PRO_MODEL`; Pro requires a paid API tier), limiting document context to `400,000` characters, sending prior exchanges as chronological `user`/`model` turns, extracting `usageMetadata.totalTokenCount`, and normalizing `429`/`RESOURCE_EXHAUSTED` quota errors.
 - `controllers/conversation.controller.js` — `POST /api/ask` first verifies document ownership, then loads all earlier exchanges scoped to that user and document in chronological order. The current UI treats each user/document pair as one chat thread; the resulting AI response is saved as the next exchange.
 - `controllers/` & `routes/` — Clean separation across `auth`, `document`, `conversation`, and `dashboard`.
 
@@ -153,7 +153,7 @@ Each document stores one record per question/answer exchange. In the current UI,
 - **Rationale:** Zero abstraction overhead, full control over `systemInstruction`, direct access to `usageMetadata.totalTokenCount` and `ApiError` status codes (e.g., `429 RESOURCE_EXHAUSTED`), trivial model switching, and a smaller dependency footprint.
 
 ### 5.3 Thinking Toggle Model Split (Flash-Lite vs. Pro)
-- **Decision:** Default `thinking: false` maps to `gemini-3.1-flash-lite` (fast, economical for factual lookups and summaries); `thinking: true` maps to `gemini-pro-latest` (deeper reasoning for complex or multi-step synthesis). Both are overridable via `GEMINI_FAST_MODEL` and `GEMINI_PRO_MODEL` without code changes.
+- **Decision:** Default `thinking: false` maps to `gemini-3.1-flash-lite` (fast, economical for factual lookups and summaries); `thinking: true` maps to `gemini-3.1-pro-preview` (deeper reasoning for complex or multi-step synthesis; paid API tier required). Both are overridable via `GEMINI_FAST_MODEL` and `GEMINI_PRO_MODEL` without code changes.
 
 ### 5.4 React Context + Axios Interceptors vs. Redux
 - **Decision:** Manage global auth state with `AuthContext` (`useAuth`) and keep document/chat/history/dashboard state local to each page.
