@@ -36,6 +36,11 @@ const documentSchema = new Schema(
       required: true,
       select: false,
     },
+    fileData: {
+      type: Buffer,
+      required: true,
+      select: false,
+    },
     metadata: {
       type: metadataSchema,
       required: true,
